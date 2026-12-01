@@ -1,5 +1,3 @@
--- Horde Survival DB schema (PostgreSQL). Safe to run multiple times.
-
 CREATE TABLE IF NOT EXISTS users (
   id            SERIAL PRIMARY KEY,
   username      VARCHAR(30)  NOT NULL,

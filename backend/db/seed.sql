@@ -1,4 +1,3 @@
--- Sample game data. Stats are placeholder balance values: edit freely.
 INSERT INTO schools (name) VALUES
   ('Abydos'), ('Gehenna'), ('Trinity'), ('Millennium'),
   ('Hyakkiyako'), ('Red Winter'), ('Valkyrie')
