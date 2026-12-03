@@ -1,0 +1,22 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { GuestRoute, ProtectedRoute } from './components/RouteGuards.jsx';
+import Login from './pages/Login.jsx';
+import Register from './pages/Register.jsx';
+import ForgotPassword from './pages/ForgotPassword.jsx';
+import MainMenu from './pages/MainMenu.jsx';
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<GuestRoute />}>
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+      </Route>
+      <Route element={<ProtectedRoute />}>
+        <Route path="/menu" element={<MainMenu />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/menu" replace />} />
+    </Routes>
+  );
+}
