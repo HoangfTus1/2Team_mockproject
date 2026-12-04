@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import HaloSpinner from '../components/HaloSpinner.jsx';
+import Leaderboard from '../components/Leaderboard.jsx';
 
 export default function MainMenu() {
   const { user, logout } = useAuth();
@@ -22,18 +24,27 @@ export default function MainMenu() {
           <p className="brand__name">Horde Survival</p>
           <p className="brand__line">Unofficial fan game</p>
         </header>
+
         <section className="panel" aria-labelledby="menu-title">
           <h1 id="menu-title" className="panel__title">Hello, {user.username}</h1>
-          <p className="panel__intro">Start game, Tutorial and Settings are not built yet.</p>
+          <p className="panel__intro">Ready when you are, Sensei.</p>
           <nav className="menu-list" aria-label="Main menu">
-            <button type="button" className="action" disabled><span>Start game</span></button>
-            <button type="button" className="action action--blue" disabled><span>Tutorial</span></button>
-            <button type="button" className="action action--blue" disabled><span>Settings</span></button>
+            <button type="button" className="action" aria-disabled="true">
+              <span>Start game <em className="soon">Soon</em></span>
+            </button>
+            <button type="button" className="action action--blue" aria-disabled="true">
+              <span>Tutorial <em className="soon">Soon</em></span>
+            </button>
+            <Link to="/settings" className="action action--blue">
+              <span>Settings</span>
+            </Link>
             <button type="button" className="action action--white" onClick={handleLogout} disabled={leaving}>
               <span>{leaving && <HaloSpinner />}{leaving ? 'Logging out…' : 'Log out'}</span>
             </button>
           </nav>
         </section>
+
+        <Leaderboard />
       </div>
     </main>
   );

@@ -4,6 +4,7 @@ import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import ForgotPassword from './pages/ForgotPassword.jsx';
 import MainMenu from './pages/MainMenu.jsx';
+import Settings from './pages/Settings.jsx';
 
 export default function App() {
   return (
@@ -15,6 +16,7 @@ export default function App() {
       </Route>
       <Route element={<ProtectedRoute />}>
         <Route path="/menu" element={<MainMenu />} />
+        <Route path="/settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/menu" replace />} />
     </Routes>

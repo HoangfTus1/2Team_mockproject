@@ -18,7 +18,7 @@ export default function Login() {
   }));
 
   return (
-    <AuthLayout title="Welcome back, Sensei" intro="Log in to continue to the main menu.">
+    <AuthLayout title="Welcome back" intro="Log in to continue to the main menu.">
       <Alert type="success">{location.state?.notice}</Alert>
       <Alert>{form.formError}</Alert>
       <form noValidate onSubmit={form.handleSubmit((v) => login(v, remember))}>
