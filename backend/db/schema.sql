@@ -48,3 +48,13 @@ CREATE TABLE IF NOT EXISTS revoked_tokens (
   jti        UUID PRIMARY KEY,
   expires_at TIMESTAMPTZ NOT NULL
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INT NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  user_id    INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  code_hash  CHAR(64)    NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  attempts   INT         NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

@@ -12,6 +12,8 @@ const limiter = rateLimit({
 
 router.post('/register', limiter, validate({ body: v.register }), c.register);
 router.post('/login', limiter, validate({ body: v.login }), c.login);
+router.post('/forgot-password', limiter, validate({ body: v.forgotPassword }), c.forgotPassword);
+router.post('/reset-password', limiter, validate({ body: v.resetPassword }), c.resetPassword);
 router.post('/logout', authenticate, c.logout);
 router.get('/me', authenticate, c.me);
 

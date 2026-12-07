@@ -18,4 +18,14 @@ const login = z.object({
   password: z.string().min(1, 'Password is required').max(72),
 });
 
-module.exports = { register, login };
+const email = z.string().trim().toLowerCase().email('Invalid email').max(255);
+
+const forgotPassword = z.object({ email });
+
+const resetPassword = z.object({
+  email,
+  code: z.string().trim().regex(/^\d{6}$/, 'Code must be 6 digits'),
+  password,
+});
+
+module.exports = { register, login, forgotPassword, resetPassword };

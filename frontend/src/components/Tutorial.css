@@ -1,0 +1,71 @@
+/* Tutorial + Character Select. Sits on the lobby background (.sky) and uses the project's .panel style. */
+.tut-sky { display: flex; justify-content: center; }
+.tut-wrap { width: 100%; max-width: 960px; margin-block: auto; display: flex; flex-direction: column; gap: 14px; }
+
+.ba-btn {
+  background: var(--sky-link, #0a6fa8); color: #fff; border: 0; padding: 10px 22px; font: inherit; font-weight: 800;
+  cursor: pointer; transform: skewX(-8deg); border-radius: 4px; box-shadow: 0 3px 0 #064a73;
+  transition: transform .1s, filter .1s;
+}
+.ba-btn:hover { filter: brightness(1.1); transform: skewX(-8deg) translateY(-1px); }
+.ba-btn.ghost { background: #fff; color: var(--sky-ink, #1d3a5c); box-shadow: 0 3px 0 #b9d5e8; }
+
+.tut-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #fff; font-weight: 800; text-shadow: 0 1px 3px #0a4f7d, 0 0 10px #0a4f7d; }
+.tut-header h1 { margin: 0; flex: 1; text-align: center; font-family: var(--font-title); font-style: italic; font-weight: 800; font-size: clamp(1.3rem, 4vw, 2.2rem); text-shadow: 3px 3px 0 var(--sky-link), 0 0 20px rgba(10, 80, 130, .6); }
+
+.tut-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+.tut-card { position: relative; text-align: left; background: rgba(255, 255, 255, .94); border: 3px solid transparent; border-radius: 12px; padding: 14px; cursor: pointer; font: inherit; color: var(--sky-ink); box-shadow: 0 8px 22px rgba(13, 62, 104, .25); transition: transform .12s, border-color .12s; }
+.tut-card:hover { transform: translateY(-3px); border-color: var(--sky-cyan); }
+.tut-card.done { border-color: #4cd964; }
+.tut-num { font-family: var(--font-title); font-style: italic; font-size: 2rem; font-weight: 800; color: var(--sky-link); }
+.tut-title { font-weight: 800; }
+.tut-feature { font-size: .85rem; color: var(--sky-muted); margin-top: 4px; }
+.tut-check { position: absolute; top: 8px; right: 12px; color: #2fb34a; font-weight: 800; font-size: 1.3rem; }
+
+.tut-objective { padding: 12px 18px 14px; }
+.tut-objective em { color: var(--sky-muted); font-style: normal; }
+.tut-progress { height: 8px; background: #d5e7f3; border-radius: 4px; margin-top: 8px; overflow: hidden; position: relative; z-index: 1; }
+.tut-progress div { height: 100%; background: linear-gradient(90deg, var(--sky-link), var(--sky-cyan)); transition: width .15s; }
+
+.tut-stage { position: relative; border: 4px solid #fff; border-radius: 10px; box-shadow: 0 10px 28px rgba(13, 62, 104, .35); overflow: hidden; line-height: 0; background: #b8d6f0; }
+.tut-stage canvas { width: 100%; height: auto; display: block; cursor: crosshair; }
+.tut-overlay { position: absolute; inset: 0; background: rgba(13, 62, 104, .55); display: flex; align-items: center; justify-content: center; line-height: 1.45; }
+.tut-modal { background: #fff; border-radius: 12px; padding: 22px 26px; max-width: 520px; width: calc(100% - 32px); text-align: center; color: var(--sky-ink); }
+.tut-modal h2 { margin: 8px 0 10px; font-family: var(--font-title); font-style: italic; font-size: 1.7rem; }
+.tut-badge { display: inline-block; background: var(--sky-link); color: #fff; font-weight: 800; font-size: .8rem; padding: 3px 12px; transform: skewX(-8deg); }
+.tut-badge.ok { background: #2fb34a; }
+.tut-keys { font-size: .8rem; color: var(--sky-muted); margin: 12px 0; }
+.tut-actions { display: flex; gap: 12px; justify-content: center; margin-top: 14px; }
+.tut-footer { margin: 0; text-align: center; font-size: .85rem; color: #fff; font-weight: 800; text-shadow: 0 1px 3px #0a4f7d, 0 0 10px #0a4f7d; }
+
+/* Character select */
+.cs-layout { display: grid; grid-template-columns: 280px 1fr; gap: 16px; align-items: start; }
+.cs-list { display: flex; flex-direction: column; gap: 10px; }
+.cs-pick { display: flex; align-items: center; gap: 12px; text-align: left; background: rgba(255, 255, 255, .94); border: 3px solid transparent; border-radius: 12px; padding: 10px; cursor: pointer; font: inherit; color: var(--sky-ink); box-shadow: 0 6px 16px rgba(13, 62, 104, .25); transition: transform .1s, border-color .1s; }
+.cs-pick:hover { transform: translateX(3px); }
+.cs-pick.active { border-color: var(--sky-link); background: #e1f7ff; }
+.cs-name { font-weight: 800; font-size: 1.15rem; }
+.cs-role { font-size: .85rem; color: var(--sky-muted); }
+.cs-icon { overflow: hidden; border-radius: 12px; border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; }
+.cs-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.cs-detail { padding: 22px 24px; }
+.cs-detail > * { position: relative; z-index: 1; }
+.cs-head { display: flex; align-items: center; gap: 14px; border-left: 6px solid; padding-left: 12px; margin-bottom: 8px; }
+.cs-head h2 { margin: 0; font-family: var(--font-title); font-style: italic; font-size: 2rem; }
+.cs-detail h3 small { color: var(--sky-muted); font-weight: 500; }
+.cs-stat { display: grid; grid-template-columns: 80px 1fr 56px; align-items: center; gap: 10px; margin: 4px 0; font-size: .9rem; }
+.cs-stat-bar { height: 10px; background: #d5e7f3; border-radius: 5px; overflow: hidden; }
+.cs-stat-bar div { height: 100%; background: linear-gradient(90deg, var(--sky-link), var(--sky-cyan)); }
+.cs-stat b { text-align: right; }
+.cs-reload { font-size: .85rem; color: var(--sky-muted); }
+.cs-desc { margin: 0 0 10px; }
+.cs-how { background: #e1f7ff; border-radius: 8px; padding: 10px 14px; font-size: .9rem; }
+.cs-how ol { margin: 6px 0 0; padding-left: 20px; }
+.cs-actions { margin-top: 18px; text-align: right; }
+
+@media (max-width: 760px) {
+  .cs-layout { grid-template-columns: 1fr; }
+  .cs-list { flex-direction: row; overflow-x: auto; }
+  .cs-pick { min-width: 190px; }
+}

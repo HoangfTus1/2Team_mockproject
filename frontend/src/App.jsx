@@ -5,6 +5,8 @@ import Register from './pages/Register.jsx';
 import ForgotPassword from './pages/ForgotPassword.jsx';
 import MainMenu from './pages/MainMenu.jsx';
 import Settings from './pages/Settings.jsx';
+import TutorialPage from './pages/TutorialPage.jsx';
+import CharacterSelectPage from './pages/CharacterSelectPage.jsx';
 
 export default function App() {
   return (
@@ -17,6 +19,8 @@ export default function App() {
       <Route element={<ProtectedRoute />}>
         <Route path="/menu" element={<MainMenu />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/tutorial" element={<TutorialPage />} />
+        <Route path="/select-character" element={<CharacterSelectPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/menu" replace />} />
     </Routes>

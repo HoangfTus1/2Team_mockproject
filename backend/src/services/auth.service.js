@@ -5,11 +5,11 @@ const env = require('../config/env');
 const db = require('../config/db');
 const AppError = require('../utils/AppError');
 
-const PUBLIC = 'id, username, email, role, created_at';
+const PUBLIC = 'id, username, email, role, created_at, token_version';
 const DUMMY_HASH = bcrypt.hashSync('dummy-password', env.BCRYPT_ROUNDS);
 
 const signToken = (user) =>
-  jwt.sign({ sub: user.id, role: user.role }, env.JWT_SECRET, {
+  jwt.sign({ sub: user.id, role: user.role, tv: user.token_version ?? 0 }, env.JWT_SECRET, {
     expiresIn: env.JWT_EXPIRES_IN,
     jwtid: crypto.randomUUID(),
   });
@@ -31,7 +31,8 @@ const register = async ({ username, email, password }) => {
   const { rows } = await db.query(
     `INSERT INTO users (username, email, password_hash) VALUES ($1, $2, $3) RETURNING ${PUBLIC}`,
     [username, email, hash]);
-  return { user: rows[0], token: signToken(rows[0]) };
+  const { token_version, ...safe } = rows[0];
+  return { user: safe, token: signToken(rows[0]) };
 };
 
 const login = async ({ identifier, password }) => {
@@ -41,7 +42,7 @@ const login = async ({ identifier, password }) => {
   const valid = await bcrypt.compare(password, user ? user.password_hash : DUMMY_HASH);
   if (!user || !valid) throw new AppError(401, 'Invalid email/username or password');
 
-  const { password_hash, ...safe } = user;
+  const { password_hash, token_version, ...safe } = user;
   return { user: safe, token: signToken(user) };
 };
 

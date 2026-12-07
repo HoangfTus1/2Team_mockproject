@@ -18,10 +18,13 @@ const authenticate = async (req, res, next) => {
   if (revoked.rowCount) throw new AppError(401, 'Token has been revoked, please log in again');
 
   const { rows } = await db.query(
-    'SELECT id, username, email, role, created_at FROM users WHERE id = $1', [payload.sub]);
+    'SELECT id, username, email, role, created_at, token_version FROM users WHERE id = $1', [payload.sub]);
   if (!rows[0]) throw new AppError(401, 'Account no longer exists');
 
-  req.user = rows[0];
+  const { token_version, ...user } = rows[0];
+  if ((payload.tv ?? 0) !== token_version) throw new AppError(401, 'Session expired, please log in again');
+
+  req.user = user;
   req.tokenInfo = { jti: payload.jti, exp: payload.exp };
   next();
 };

@@ -29,12 +29,13 @@ export default function MainMenu() {
           <h1 id="menu-title" className="panel__title">Hello, {user.username}</h1>
           <p className="panel__intro">Ready when you are, Sensei.</p>
           <nav className="menu-list" aria-label="Main menu">
-            <button type="button" className="action" aria-disabled="true">
-              <span>Start game <em className="soon">Soon</em></span>
-            </button>
-            <button type="button" className="action action--blue" aria-disabled="true">
-              <span>Tutorial <em className="soon">Soon</em></span>
-            </button>
+            {/* TODO: point Start game at the Level Setup page once it exists (character select is its first step). */}
+            <Link to="/select-character" className="action">
+              <span>Start game</span>
+            </Link>
+            <Link to="/tutorial" className="action action--blue">
+              <span>Tutorial</span>
+            </Link>
             <Link to="/settings" className="action action--blue">
               <span>Settings</span>
             </Link>

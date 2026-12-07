@@ -9,6 +9,11 @@ const schema = z.object({
   JWT_EXPIRES_IN: z.string().default('7d'),
   BCRYPT_ROUNDS: z.coerce.number().int().min(8).max(14).default(10),
   CLIENT_ORIGIN: z.string().default('http://localhost:5173'),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().default(587),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  MAIL_FROM: z.string().default('Horde Survival <no-reply@localhost>'),
 });
 
 const parsed = schema.safeParse(process.env);
