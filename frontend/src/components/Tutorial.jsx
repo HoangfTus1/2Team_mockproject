@@ -3,20 +3,24 @@ import { TUTORIAL_LEVELS } from '../data/tutorialLevels.js';
 import { CHARACTERS, getCharacter, loadSelectedCharacterId } from '../data/characters.js';
 import { fmt } from '../data/tokens.js';
 import { useSettings } from '../context/SettingsContext.jsx';
-import { createGame, update, draw, loadBuffImages, setCharacter, tryReload, DEFAULT_CONTROLS, W, H } from '../game/tutorialEngine.js';
+import { createGame, update, draw, loadBuffImages, loadMapImage, setCharacter, DEFAULT_CONTROLS, W, H } from '../game/tutorialEngine.js';
+import { attachInput } from '../game/input.js';
+import { getMap, loadSelectedMapId, saveSelectedMapId } from '../data/maps.js';
+import MapPicker from './MapPicker.jsx';
 import './Tutorial.css';
 
 const DONE_KEY = 'horde.tutorialDone';
 const loadDone = () => { try { return JSON.parse(localStorage.getItem(DONE_KEY)) || []; } catch { return []; } };
-const saveDone = (d) => { try { localStorage.setItem(DONE_KEY, JSON.stringify(d)); } catch { /* ignore */ } };
+const saveDone = (d) => { try { localStorage.setItem(DONE_KEY, JSON.stringify(d)); } catch {} };
 
-/** Props: onExit() -> back to the main menu. Key binds come from the player's Settings. */
 export default function Tutorial({ onExit }) {
   const { settings } = useSettings();
   const controls = { ...DEFAULT_CONTROLS, ...settings.controls };
   const [levelIdx, setLevelIdx] = useState(null);
   const [done, setDone] = useState(loadDone);
   const [run, setRun] = useState(0);
+  const [mapId, setMapId] = useState(loadSelectedMapId);
+  const pickMap = (id) => { saveSelectedMapId(id); setMapId(id); };
 
   const markDone = (id) => setDone((d) => {
     if (d.includes(id)) return d;
@@ -42,6 +46,10 @@ export default function Tutorial({ onExit }) {
               </button>
             ))}
           </div>
+          <section className="panel tut-maps" aria-labelledby="tut-map-title">
+            <h2 id="tut-map-title" className="panel__title">Arena map</h2>
+            <MapPicker value={mapId} onChange={pickMap} />
+          </section>
         </div>
       </main>
     );
@@ -53,6 +61,7 @@ export default function Tutorial({ onExit }) {
       level={TUTORIAL_LEVELS[levelIdx]}
       total={TUTORIAL_LEVELS.length}
       controls={controls}
+      map={getMap(mapId)}
       onDone={markDone}
       onBack={() => setLevelIdx(null)}
       onReplay={() => setRun((r) => r + 1)}
@@ -62,7 +71,7 @@ export default function Tutorial({ onExit }) {
   );
 }
 
-function TutorialPlay({ level, total, controls, onDone, onBack, onNext, onReplay, isLast }) {
+function TutorialPlay({ level, total, controls, map, onDone, onBack, onNext, onReplay, isLast }) {
   const canvasRef = useRef(null);
   const gameRef = useRef(null);
   const phaseRef = useRef('intro');
@@ -75,11 +84,11 @@ function TutorialPlay({ level, total, controls, onDone, onBack, onNext, onReplay
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d');
-    const g = createGame({ character: getCharacter(loadSelectedCharacterId()), controls });
+    const g = createGame({ character: getCharacter(loadSelectedCharacterId()), controls, map });
     level.setup(g);
     gameRef.current = g;
     const imgs = loadBuffImages();
-    const ct = g.controls;
+    imgs.map = loadMapImage(map);
     let raf; let last = performance.now(); let acc = 0;
 
     const loop = (now) => {
@@ -97,40 +106,20 @@ function TutorialPlay({ level, total, controls, onDone, onBack, onNext, onReplay
     };
     raf = requestAnimationFrame(loop);
 
-    const gameKeys = Object.values(ct);
-    const kd = (e) => {
-      if (gameKeys.includes(e.code)) e.preventDefault();
-      g.keys.add(e.code);
-      if (e.code === ct.reload && !e.repeat && phaseRef.current === 'play') tryReload(g);
-      if (level.allowSwap && /^Digit[1-3]$/.test(e.code)) {
+    const detachInput = attachInput({
+      canvas,
+      game: g,
+      isPlaying: () => phaseRef.current === 'play',
+      onKeyDown: (e) => {
+        if (!level.allowSwap || !/^Digit[1-9]$/.test(e.code)) return;
         const ch = CHARACTERS[Number(e.code.slice(5)) - 1];
-        setCharacter(g, ch); setCharId(ch.id);
-      }
-    };
-    const ku = (e) => g.keys.delete(e.code);
-    const pos = (e) => {
-      const r = canvas.getBoundingClientRect();
-      g.mouse.x = ((e.clientX - r.left) * W) / r.width;
-      g.mouse.y = ((e.clientY - r.top) * H) / r.height;
-    };
-    const md = (e) => {
-      pos(e);
-      const code = `Mouse${e.button}`;
-      g.keys.add(code);
-      if (code === ct.reload && phaseRef.current === 'play') tryReload(g);
-    };
-    const mu = (e) => g.keys.delete(`Mouse${e.button}`);
-    const noMenu = (e) => e.preventDefault();
-    window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
-    canvas.addEventListener('mousemove', pos); canvas.addEventListener('mousedown', md);
-    window.addEventListener('mouseup', mu); canvas.addEventListener('contextmenu', noMenu);
+        if (ch) { setCharacter(g, ch); setCharId(ch.id); }
+      },
+    });
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku);
-      canvas.removeEventListener('mousemove', pos); canvas.removeEventListener('mousedown', md);
-      window.removeEventListener('mouseup', mu); canvas.removeEventListener('contextmenu', noMenu);
+      detachInput();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const pct = Math.min(100, (cur / level.target) * 100);
@@ -179,7 +168,7 @@ function TutorialPlay({ level, total, controls, onDone, onBack, onNext, onReplay
             </div>
           )}
         </div>
-        <p className="tut-footer">{level.allowSwap ? 'Press 1 / 2 / 3 to swap between Hoshino / Hina / Arisu. ' : ''}{keysHelp}</p>
+        <p className="tut-footer">{level.allowSwap ? `Press ${CHARACTERS.map((c, i) => `${i + 1} ${c.name}`).join(' / ')} to swap student. ` : ''}{keysHelp}</p>
       </div>
     </main>
   );

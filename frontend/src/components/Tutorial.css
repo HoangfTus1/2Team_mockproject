@@ -1,4 +1,3 @@
-/* Tutorial + Character Select. Sits on the lobby background (.sky) and uses the project's .panel style. */
 .tut-sky { display: flex; justify-content: center; }
 .tut-wrap { width: 100%; max-width: 960px; margin-block: auto; display: flex; flex-direction: column; gap: 14px; }
 
@@ -38,7 +37,6 @@
 .tut-actions { display: flex; gap: 12px; justify-content: center; margin-top: 14px; }
 .tut-footer { margin: 0; text-align: center; font-size: .85rem; color: #fff; font-weight: 800; text-shadow: 0 1px 3px #0a4f7d, 0 0 10px #0a4f7d; }
 
-/* Character select */
 .cs-layout { display: grid; grid-template-columns: 280px 1fr; gap: 16px; align-items: start; }
 .cs-list { display: flex; flex-direction: column; gap: 10px; }
 .cs-pick { display: flex; align-items: center; gap: 12px; text-align: left; background: rgba(255, 255, 255, .94); border: 3px solid transparent; border-radius: 12px; padding: 10px; cursor: pointer; font: inherit; color: var(--sky-ink); box-shadow: 0 6px 16px rgba(13, 62, 104, .25); transition: transform .1s, border-color .1s; }
@@ -69,3 +67,7 @@
   .cs-list { flex-direction: row; overflow-x: auto; }
   .cs-pick { min-width: 190px; }
 }
+
+.map-fallback { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 6px; margin-bottom: 4px; background: linear-gradient(180deg, #e6f4ff, #b8d6f0); }
+.tut-maps { padding: 14px 18px 18px; }
+.tut-maps > * { position: relative; z-index: 1; }

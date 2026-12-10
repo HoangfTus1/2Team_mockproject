@@ -17,7 +17,12 @@ const track = (id, title, file) => ({
 
 export const MUSIC_TRACKS = [
   track('constant-moderato', 'Constant Moderato', '01.1 - Constant Moderato - Blue Archive OST- Off The Tracks! Vol. 1.flac'),
+  track('mischievous-step', 'Mischievous Step', '01.2 - Mischievous Step - Blue Archive OST- Off The Tracks! Vol. 1.flac'),
+  track('pixel-time', 'Pixel Time', '02.1 - Pixel Time - Blue Archive OST- Off The Tracks! Vol. 2.flac'),
+  track('vivid-night', 'Vivid Night', '02.2 - Vivid Night - Blue Archive OST- Off The Tracks! Vol. 2.flac'),
   track('connected-sky', 'Connected Sky', '03.1 - Connected Sky - Blue Archive OST- Off The Tracks! Vol. 1.flac'),
+  track('luminous-memory', 'Luminous Memory', '05.1 - Luminous Memory - Blue Archive OST- Off The Tracks! Vol. 2.flac'),
+  track('bunny-bunny-carrot-carrot', 'Bunny Bunny Carrot Carrot', '08.1 - Bunny Bunny Carrot Carrot - Blue Archive OST- Off The Tracks! Vol. 2.flac'),
 ];
 
 export const VOLUME_CHANNELS = [

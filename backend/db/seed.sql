@@ -13,7 +13,10 @@ FROM (VALUES
   ('Yuuka',   'Millennium', 'Tanker',   'SMG','Mystic',    1600, 50, 3.4, 'Tough frontliner with steady sustained fire.'),
   ('Aris',    'Millennium', 'Attacker', 'RG', 'Mystic',    800,  110, 2.8, 'Heavy piercing shots, slow movement.'),
   ('Hina',    'Gehenna',    'Attacker', 'MG', 'Explosive', 1000, 80, 3.2, 'Sustained machine-gun suppression against large hordes.'),
-  ('Azusa',   'Trinity',    'Attacker', 'SR', 'Explosive', 650,  100, 3.8, 'Glass-cannon sniper who needs space to work.')
+  ('Azusa',   'Trinity',    'Attacker', 'SR', 'Explosive', 650,  100, 3.8, 'Glass-cannon sniper who needs space to work.'),
+  ('Tsurugi', 'Trinity',    'Attacker', 'SG', 'Explosive', 1400, 70, 3.5, 'Relentless bruiser who heals by dealing damage.'),
+  ('Aoba',    'Millennium', 'Attacker', 'SMG','Piercing',  1150, 55, 4.0, 'Fast rusher who dashes through hordes along a rail.'),
+  ('Kei',     'Millennium', 'Supporter','HG', 'Mystic',    1300, 60, 3.4, 'Support who creates a field that boosts critical hits.')
 ) AS v(name, school, role, weapon, atk_type, hp, atk, spd, descr)
 JOIN schools s ON s.name = v.school
 ON CONFLICT (name) DO NOTHING;

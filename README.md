@@ -18,5 +18,5 @@ A horde survival web game.
 - Node.js 20+
 - PostgreSQL 14+
 
-##Team Member
+## Team Member
 - Hoang Anh Tu: Main Developer

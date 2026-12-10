@@ -11,12 +11,12 @@ export const CHARACTERS = [
     icon: `${ICONS}/hoshino.webp`, portrait: `${PORTRAITS}/Hoshino_Portrait.webp`,
     stats: { hp: 160, speed: 140, damage: 12, fireRate: 3, ammo: 10, reload: 1.4 },
     skill: {
-      id: 'barrel_shotgun', name: 'Barrel Shield: Shotgun Blast', cooldown: 12,
-      description: 'Deploys a barrel in front of her that blocks enemies for 6 seconds, and empowers her NEXT shot into a shotgun blast (8 pellets). Hoshino moves 50% slower for 6 seconds.',
+      id: 'shield_shotgun', name: 'Terror Shield: Shotgun Stance', cooldown: 14,
+      description: 'Raises a shield around her for 6 seconds. The shield absorbs damage, and EVERY attack she makes during this time becomes a shotgun blast (8 pellets). Hoshino moves 50% slower for those 6 seconds.',
       howTo: [
-        'Press {skill} to place the barrel in the direction you are aiming.',
-        'Press {fire} once to fire the shotgun blast at close range.',
-        'You are slowed for 6 seconds, so use the barrel as cover.',
+        'Press {skill} to raise the shield.',
+        'Hold {fire}: each shot is a close-range shotgun blast for the next 6 seconds.',
+        'You are slowed while the shield is up, so let enemies come to you.',
       ],
     },
   },
@@ -48,9 +48,51 @@ export const CHARACTERS = [
       ],
     },
   },
+  {
+    id: 'tsurugi', name: 'Tsurugi', dbName: 'Tsurugi', title: 'Bruiser / Lifesteal', color: '#c2334d',
+    icon: `${ICONS}/tsurugi.webp`, portrait: `${PORTRAITS}/Tsurugi_00.webp`,
+    stats: { hp: 140, speed: 155, damage: 14, fireRate: 4, ammo: 18, reload: 1.5 },
+    skill: {
+      id: 'lifesteal', name: 'Bloodlust', cooldown: 16,
+      description: 'Gains +30% lifesteal for 10 seconds. Every point of damage she deals (bullets, skills, anything) heals her for 30% of that damage.',
+      howTo: [
+        'Press {skill} when you are about to fight a crowd.',
+        'Keep hitting enemies for 10 seconds to heal. A red aura shows it is active.',
+        'Best used with low HP and many enemies nearby.',
+      ],
+    },
+  },
+  {
+    id: 'aoba', name: 'Aoba', dbName: 'Aoba', title: 'Rusher / Knockback', color: '#4fb8a5',
+    icon: `${ICONS}/aoba.webp`, portrait: `${PORTRAITS}/Aoba_Portrait.webp`,
+    stats: { hp: 115, speed: 175, damage: 9, fireRate: 6, ammo: 28, reload: 1.3 },
+    skill: {
+      id: 'rail_dash', name: 'Express Line', cooldown: 10,
+      description: 'Lays a straight railway in front of her, then dashes along it at high speed. Every enemy in her way is hit, thrown aside and stunned. She cannot be hurt while dashing.',
+      howTo: [
+        'Aim the cursor in the direction you want to go.',
+        'Press {skill}. The rail is laid and Aoba dashes along it (about 420 px, shorter near walls).',
+        'Use it to escape a crowd or to clear a path.',
+      ],
+    },
+  },
+  {
+    id: 'kei', name: 'Kei', dbName: 'Kei', title: 'Support / Critical zone', color: '#ff6fb5',
+    icon: `${ICONS}/kei.webp`, portrait: `${PORTRAITS}/Kei_Portrait.webp`,
+    stats: { hp: 130, speed: 150, damage: 13, fireRate: 3.5, ammo: 16, reload: 1.6 },
+    skill: {
+      id: 'pink_zone', name: 'Pink Field', cooldown: 14,
+      description: 'Creates a pink area under her feet that lasts 8 seconds. While Kei stands inside it, each of her attacks has a 10% chance to deal 100% more damage.',
+      howTo: [
+        'Press {skill} to drop the pink area where you stand.',
+        'Stay inside the area and keep firing: lucky shots turn pink and hit for double damage.',
+        'The area does not follow you, so fight around it.',
+      ],
+    },
+  },
 ];
 
-export const STAT_MAX = { hp: 180, speed: 190, damage: 20, fireRate: 6, ammo: 26 };
+export const STAT_MAX = { hp: 180, speed: 190, damage: 20, fireRate: 6, ammo: 30 };
 export const getCharacter = (id) => CHARACTERS.find((c) => c.id === id) || CHARACTERS[0];
 
 const KEY = 'horde.selectedCharacter';

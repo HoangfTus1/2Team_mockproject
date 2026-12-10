@@ -4,22 +4,28 @@ import { bindingLabel } from '../utils/keybinds.js';
 
 export const W = 960;
 export const H = 600;
-// Uses the same action ids as config/settings.js, plus a fixed `skill` key (not yet in Settings).
 export const DEFAULT_CONTROLS = { ...DEFAULT_SETTINGS.controls, skill: 'KeyE' };
+
+export const SKILLS = {
+  shieldShotgun: { time: 6, shield: 80, slow: 0.5, pellets: 8 },
+  lifesteal: { time: 10, rate: 0.3 },
+  railDash: { length: 420, minLength: 60, build: 0.2, speed: 1300, damage: 25, knock: 180, side: 520, stun: 0.9 },
+  pinkZone: { time: 8, radius: 120, critChance: 0.1, critMult: 2 },
+};
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-export function createGame({ character, controls = DEFAULT_CONTROLS }) {
+export function createGame({ character, controls = DEFAULT_CONTROLS, map = null }) {
   const ct = { ...DEFAULT_CONTROLS, ...controls };
   const g = {
-    t: 0, controls: ct, keys: new Set(), mouse: { x: W / 2 + 100, y: H / 2 },
+    t: 0, map, controls: ct, keys: new Set(), mouse: { x: W / 2 + 100, y: H / 2 },
     labels: { skill: bindingLabel(ct.skill), reload: bindingLabel(ct.reload) },
-    bullets: [], enemies: [], pickups: [], effects: [], strikes: [], barrels: [], beams: [],
+    bullets: [], enemies: [], pickups: [], effects: [], strikes: [], zones: [], rails: [], beams: [],
     timers: [], waypoints: [], flags: {}, toast: null, character: null,
     wave: { active: false, n: 0, delay: 0, spawning: false },
     stats: { moved: 0, sprinted: 0, shots: 0, kills: 0, reloads: 0, waypoints: 0, skillUses: 0, wavesCleared: 0, pickups: {}, damageTaken: 0 },
-    player: { x: W / 2, y: H / 2, r: 16, aim: 0, fireCd: 0, reloadT: 0, skillCd: 0, slowT: 0, empowered: false, buffs: {}, shield: 0, hp: 100, maxHp: 100, ammo: 0, hurt: 0 },
+    player: { x: W / 2, y: H / 2, r: 16, aim: 0, fireCd: 0, reloadT: 0, skillCd: 0, slowT: 0, shotgunT: 0, skillShield: 0, lifestealT: 0, dash: null, buffs: {}, shield: 0, hp: 100, maxHp: 100, ammo: 0, hurt: 0 },
   };
   setCharacter(g, character);
   return g;
@@ -29,7 +35,9 @@ export function setCharacter(g, c) {
   g.character = c;
   const p = g.player;
   p.maxHp = c.stats.hp; p.hp = c.stats.hp; p.ammo = c.stats.ammo;
-  p.reloadT = 0; p.skillCd = 0; p.empowered = false; p.slowT = 0;
+  p.reloadT = 0; p.skillCd = 0; p.slowT = 0;
+  p.shotgunT = 0; p.skillShield = 0; p.lifestealT = 0; p.dash = null;
+  g.zones = []; g.rails = [];
 }
 
 const say = (g, text) => { g.toast = { text, t: 2.2 }; };
@@ -41,7 +49,7 @@ export function spawnEnemy(g, o = {}) {
     x = side === 0 ? -20 : side === 1 ? W + 20 : rand(40, W - 40);
     y = side === 2 ? -20 : side === 3 ? H + 20 : rand(40, H - 40);
   }
-  g.enemies.push({ x, y, r: 14, hp: o.hp || 40, maxHp: o.hp || 40, speed: o.speed ?? 55, dmg: 10, cd: 0, dummy: !!o.dummy, flash: 0 });
+  g.enemies.push({ x, y, r: 14, hp: o.hp || 40, maxHp: o.hp || 40, speed: o.speed ?? 55, dmg: 10, cd: 0, dummy: !!o.dummy, flash: 0, kx: 0, ky: 0, stun: 0 });
 }
 
 export function spawnPickup(g, type, x, y) {
@@ -62,8 +70,10 @@ function explode(g, x, y, color = '#ff9a3c') {
   }
 }
 
-function hurtEnemy(g, e, dmg) {
+function hurtEnemy(g, e, dmg, { steal = true } = {}) {
   if (e.dead) return;
+  const p = g.player;
+  if (steal && p.lifestealT > 0) p.hp = Math.min(p.maxHp, p.hp + Math.min(dmg, e.hp) * SKILLS.lifesteal.rate);
   e.hp -= dmg; e.flash = 0.1;
   if (e.hp > 0) return;
   e.dead = true; g.stats.kills++;
@@ -74,8 +84,9 @@ function hurtEnemy(g, e, dmg) {
 
 function damagePlayer(g, amount) {
   const p = g.player;
-  if (p.buffs.invincible) return;
+  if (p.buffs.invincible || p.dash) return;
   if (p.buffs.curse) amount *= BUFFS.curse.incomingMultiplier;
+  if (p.skillShield > 0) { const a = Math.min(p.skillShield, amount); p.skillShield -= a; amount -= a; }
   if (p.shield > 0) { const a = Math.min(p.shield, amount); p.shield -= a; amount -= a; }
   if (amount <= 0) return;
   p.hp -= amount; p.hurt = 0.2; g.stats.damageTaken += amount;
@@ -89,18 +100,33 @@ function fire(g, ang, dmg, spd, life, o = {}) {
 
 const dmgMult = (g) => (g.player.buffs.damage ? BUFFS.damage.multiplier : 1);
 
+const inPinkZone = (g) => g.zones.some((z) => Math.hypot(g.player.x - z.x, g.player.y - z.y) < z.r);
+
 function shoot(g) {
   const p = g.player, s = g.character.stats;
   p.fireCd = 1 / s.fireRate;
   if (!g.flags.infiniteAmmo) p.ammo--;
   g.stats.shots++;
-  if (p.empowered) {
-    p.empowered = false;
-    for (let i = 0; i < 8; i++) fire(g, p.aim + rand(-0.3, 0.3), s.damage * 0.9 * dmgMult(g), rand(520, 680), 0.28, { color: '#ffd27a', r: 3 });
+  let mult = dmgMult(g);
+  const crit = inPinkZone(g) && Math.random() < SKILLS.pinkZone.critChance;
+  if (crit) { mult *= SKILLS.pinkZone.critMult; g.effects.push({ ring: true, x: p.x, y: p.y, life: 0.3, max: 0.3, r: 40, color: '#ff4fa3' }); }
+  if (p.shotgunT > 0) {
+    for (let i = 0; i < SKILLS.shieldShotgun.pellets; i++) fire(g, p.aim + rand(-0.3, 0.3), s.damage * 0.9 * mult, rand(520, 680), 0.28, { color: crit ? '#ff4fa3' : '#ffd27a', r: 3 });
     explode(g, p.x + Math.cos(p.aim) * 24, p.y + Math.sin(p.aim) * 24, '#ffd27a');
   } else {
-    fire(g, p.aim, s.damage * dmgMult(g), 760, 1.1);
+    fire(g, p.aim, s.damage * mult, 760, 1.1, crit ? { color: '#ff4fa3', r: 6 } : {});
   }
+}
+
+function knockEnemy(g, e, ux, uy) {
+  const p = g.player, k = SKILLS.railDash;
+  hurtEnemy(g, e, k.damage * dmgMult(g));
+  if (e.dead || e.dummy) return;
+  const nx = -uy, ny = ux;
+  const side = ((e.x - p.x) * nx + (e.y - p.y) * ny) >= 0 ? 1 : -1;
+  e.kx = ux * k.knock + nx * side * k.side;
+  e.ky = uy * k.knock + ny * side * k.side;
+  e.stun = k.stun;
 }
 
 export function castSkill(g) {
@@ -109,10 +135,28 @@ export function castSkill(g) {
   p.skillCd = c.skill.cooldown * (g.flags.cdScale || 1);
   g.stats.skillUses++;
   const dm = dmgMult(g);
-  if (c.skill.id === 'barrel_shotgun') {
-    g.barrels.push({ x: p.x + Math.cos(p.aim) * 50, y: p.y + Math.sin(p.aim) * 50, r: 20, life: 6 });
-    p.empowered = true; p.slowT = 6;
-    say(g, 'Barrel placed! Next shot is a shotgun blast. Slowed for 6s.');
+  if (c.skill.id === 'shield_shotgun') {
+    const k = SKILLS.shieldShotgun;
+    p.shotgunT = k.time; p.skillShield = k.shield; p.slowT = k.time;
+    say(g, 'Shield up! Every shot is a shotgun blast. Slowed for 6s.');
+  } else if (c.skill.id === 'lifesteal') {
+    p.lifestealT = SKILLS.lifesteal.time;
+    say(g, 'Bloodlust! +30% lifesteal for 10s.');
+  } else if (c.skill.id === 'pink_zone') {
+    const k = SKILLS.pinkZone;
+    g.zones = [{ x: p.x, y: p.y, r: k.radius, life: k.time, max: k.time }];
+    say(g, 'Pink area! 10% chance for double damage while you stand inside.');
+  } else if (c.skill.id === 'rail_dash') {
+    const k = SKILLS.railDash;
+    const ux = Math.cos(p.aim), uy = Math.sin(p.aim);
+    const room = (pos, u, lo, hi) => (u > 0 ? (hi - pos) / u : u < 0 ? (lo - pos) / u : Infinity);
+    const len = Math.min(k.length, room(p.x, ux, p.r, W - p.r), room(p.y, uy, p.r, H - p.r));
+    if (len < k.minLength) { // no space: do not waste the skill
+      p.skillCd = 0.3; g.stats.skillUses--; say(g, 'No room to lay a rail here!');
+      return;
+    }
+    g.rails.push({ x1: p.x, y1: p.y, x2: p.x + ux * len, y2: p.y + uy * len, age: 0, build: k.build, life: 2.2 });
+    p.dash = { ux, uy, len, moved: 0, delay: k.build, hit: new Set() };
   } else if (c.skill.id === 'wave_burst') {
     for (let w = 0; w < 3; w++) {
       g.timers.push({ at: g.t + w * 0.3, fn: () => {
@@ -149,16 +193,40 @@ export function update(g, dt) {
   });
   if (p.buffs.healing) p.hp = Math.min(p.maxHp, p.hp + BUFFS.healing.hpPerSecond * dt);
   p.slowT = Math.max(0, p.slowT - dt); p.skillCd = Math.max(0, p.skillCd - dt);
+  p.lifestealT = Math.max(0, p.lifestealT - dt);
+  p.shotgunT = Math.max(0, p.shotgunT - dt);
+  if (p.shotgunT <= 0) p.skillShield = 0;
+  g.zones.forEach((z) => { z.life -= dt; });
+  g.zones = g.zones.filter((z) => z.life > 0);
+  g.rails.forEach((r) => { r.age += dt; });
+  g.rails = g.rails.filter((r) => r.age < r.life);
   p.fireCd -= dt; p.hurt = Math.max(0, p.hurt - dt);
   if (g.toast) { g.toast.t -= dt; if (g.toast.t <= 0) g.toast = null; }
 
-  // movement
+  if (p.dash) {
+    const d = p.dash;
+    if (d.delay > 0) d.delay -= dt;
+    else {
+      const step = Math.min(SKILLS.railDash.speed * dt, d.len - d.moved);
+      const n = Math.max(1, Math.ceil(step / 10)); // small sub-steps so fast dashes cannot skip enemies
+      for (let i = 0; i < n; i++) {
+        p.x = clamp(p.x + (d.ux * step) / n, p.r, W - p.r); p.y = clamp(p.y + (d.uy * step) / n, p.r, H - p.r);
+        g.enemies.forEach((e) => {
+          if (e.dead || d.hit.has(e) || Math.hypot(e.x - p.x, e.y - p.y) > p.r + e.r + 10) return;
+          d.hit.add(e); knockEnemy(g, e, d.ux, d.uy);
+        });
+      }
+      d.moved += step; g.stats.moved += step;
+      if (d.moved >= d.len - 0.5) p.dash = null;
+    }
+  }
+
   const dx = (k.has(ct.moveRight) ? 1 : 0) - (k.has(ct.moveLeft) ? 1 : 0);
   const dy = (k.has(ct.moveDown) ? 1 : 0) - (k.has(ct.moveUp) ? 1 : 0);
-  if (dx || dy) {
+  if ((dx || dy) && !p.dash) {
     const sprint = k.has(ct.sprint);
     const len = Math.hypot(dx, dy);
-    const sp = s.speed * (sprint ? 1.7 : 1) * (p.slowT > 0 ? 0.5 : 1);
+    const sp = s.speed * (sprint ? 1.7 : 1) * (p.slowT > 0 ? SKILLS.shieldShotgun.slow : 1);
     const mx = (dx / len) * sp * dt, my = (dy / len) * sp * dt;
     p.x = clamp(p.x + mx, p.r, W - p.r); p.y = clamp(p.y + my, p.r, H - p.r);
     const d = Math.hypot(mx, my);
@@ -166,18 +234,15 @@ export function update(g, dt) {
   }
   p.aim = Math.atan2(g.mouse.y - p.y, g.mouse.x - p.x);
 
-  // reload / fire / skill
   if (p.reloadT > 0) { p.reloadT -= dt; if (p.reloadT <= 0) { p.ammo = s.ammo; g.stats.reloads++; } }
   if (k.has(ct.fire) && p.fireCd <= 0 && p.reloadT <= 0 && (p.ammo > 0 || g.flags.infiniteAmmo)) shoot(g);
   if (k.has(ct.skill)) castSkill(g);
 
-  // waypoints
   g.waypoints = g.waypoints.filter((w) => {
     if (Math.hypot(w.x - p.x, w.y - p.y) < 34) { g.stats.waypoints++; return false; }
     return true;
   });
 
-  // bullets
   g.bullets.forEach((b) => {
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
     if (b.x < 0 || b.x > W || b.y < 0 || b.y > H) b.life = 0;
@@ -187,7 +252,6 @@ export function update(g, dt) {
   });
   g.bullets = g.bullets.filter((b) => b.life > 0);
 
-  // beams
   g.beams.forEach((b) => {
     if (b.charge > 0) { b.charge -= dt; return; }
     if (!b.fired) {
@@ -203,44 +267,38 @@ export function update(g, dt) {
   });
   g.beams = g.beams.filter((b) => b.life > 0);
 
-  // barrels
-  g.barrels.forEach((b) => { b.life -= dt; });
-  g.barrels = g.barrels.filter((b) => b.life > 0);
-
-  // enemies
   g.enemies.forEach((e) => {
     e.flash = Math.max(0, e.flash - dt); e.cd -= dt;
     if (e.dummy) return;
+    if (e.kx || e.ky) {
+      e.x = clamp(e.x + e.kx * dt, e.r, W - e.r); e.y = clamp(e.y + e.ky * dt, e.r, H - e.r);
+      const f = Math.max(0, 1 - 7 * dt); e.kx *= f; e.ky *= f;
+      if (Math.abs(e.kx) < 5 && Math.abs(e.ky) < 5) { e.kx = 0; e.ky = 0; }
+    }
+    if (e.stun > 0) { e.stun -= dt; return; }
     const a = Math.atan2(p.y - e.y, p.x - e.x);
     e.x += Math.cos(a) * e.speed * dt; e.y += Math.sin(a) * e.speed * dt;
-    g.barrels.forEach((b) => {
-      const d = Math.hypot(e.x - b.x, e.y - b.y);
-      if (d < e.r + b.r) { const aa = Math.atan2(e.y - b.y, e.x - b.x); e.x = b.x + Math.cos(aa) * (e.r + b.r); e.y = b.y + Math.sin(aa) * (e.r + b.r); }
-    });
     if (Math.hypot(p.x - e.x, p.y - e.y) < p.r + e.r && e.cd <= 0) { damagePlayer(g, e.dmg); e.cd = 0.8; }
   });
   g.enemies = g.enemies.filter((e) => !e.dead);
 
-  // pickups
   g.pickups = g.pickups.filter((pk) => {
     if (Math.hypot(pk.x - p.x, pk.y - p.y) < p.r + 16) { applyBuff(g, pk.type, pk.x, pk.y); return false; }
     return true;
   });
 
-  // lightning strikes
   g.strikes.forEach((st) => {
     st.t -= dt;
     if (st.t > 0) return;
     st.done = true;
     const r = BUFFS.lightning.radius, d = BUFFS.lightning.damage;
-    g.enemies.forEach((e) => { if (Math.hypot(e.x - st.x, e.y - st.y) < r + e.r) hurtEnemy(g, e, d); });
+    g.enemies.forEach((e) => { if (Math.hypot(e.x - st.x, e.y - st.y) < r + e.r) hurtEnemy(g, e, d, { steal: false }); });
     if (Math.hypot(p.x - st.x, p.y - st.y) < r + p.r) damagePlayer(g, d);
     explode(g, st.x, st.y, '#9d86ff');
     g.effects.push({ flash: true, life: 0.15, max: 0.15 });
   });
   g.strikes = g.strikes.filter((s2) => !s2.done);
 
-  // wave mode
   if (g.wave.active) {
     if (g.enemies.length === 0 && !g.wave.spawning) {
       if (g.wave.n > 0) g.stats.wavesCleared++;
@@ -252,12 +310,9 @@ export function update(g, dt) {
     }
   }
 
-  // effects
   g.effects.forEach((e) => { e.life -= dt; if (e.vx !== undefined) { e.x += e.vx * dt; e.y += e.vy * dt; } });
   g.effects = g.effects.filter((e) => e.life > 0);
 }
-
-/* ---------- rendering ---------- */
 
 export function loadBuffImages() {
   const imgs = {};
@@ -269,6 +324,13 @@ export function loadBuffImages() {
   return imgs;
 }
 
+export function loadMapImage(map) {
+  if (!map?.image) return null;
+  const img = new Image();
+  img.src = map.image;
+  return img;
+}
+
 function bar(ctx, x, y, w, h, ratio, color, bg = 'rgba(0,0,0,.35)') {
   ctx.fillStyle = bg; ctx.fillRect(x, y, w, h);
   ctx.fillStyle = color; ctx.fillRect(x, y, w * clamp(ratio, 0, 1), h);
@@ -276,12 +338,47 @@ function bar(ctx, x, y, w, h, ratio, color, bg = 'rgba(0,0,0,.35)') {
 
 export function draw(ctx, g, imgs) {
   const p = g.player, c = g.character;
-  const grad = ctx.createLinearGradient(0, 0, 0, H);
-  grad.addColorStop(0, '#e6f4ff'); grad.addColorStop(1, '#b8d6f0');
-  ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1;
+  const map = g.map, mapImg = imgs.map;
+  if (map && mapImg && mapImg.complete && mapImg.naturalWidth > 0) {
+    const sc = Math.max(W / mapImg.naturalWidth, H / mapImg.naturalHeight);
+    const iw = mapImg.naturalWidth * sc, ih = mapImg.naturalHeight * sc;
+    ctx.drawImage(mapImg, (W - iw) / 2, (H - ih) / 2, iw, ih);
+    ctx.fillStyle = `rgba(10,25,50,${map.dim ?? 0.35})`; ctx.fillRect(0, 0, W, H);
+  } else {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#e6f4ff'); grad.addColorStop(1, '#b8d6f0');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+  }
+  ctx.strokeStyle = map?.image ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.55)'; ctx.lineWidth = 1;
   for (let x = 0; x <= W; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
   for (let y = 0; y <= H; y += 60) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+  g.zones.forEach((z) => {
+    const fade = Math.min(1, z.life / 1.0), pulse = 1 + Math.sin(g.t * 5) * 0.03;
+    const gr = ctx.createRadialGradient(z.x, z.y, 10, z.x, z.y, z.r * pulse);
+    gr.addColorStop(0, `rgba(255,111,181,${0.38 * fade})`); gr.addColorStop(1, `rgba(255,111,181,${0.14 * fade})`);
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(z.x, z.y, z.r * pulse, 0, 7); ctx.fill();
+    ctx.strokeStyle = `rgba(255,79,163,${0.9 * fade})`; ctx.lineWidth = 3; ctx.setLineDash([10, 6]);
+    ctx.beginPath(); ctx.arc(z.x, z.y, z.r * pulse, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  });
+
+  g.rails.forEach((r) => {
+    const prog = Math.min(1, r.age / Math.max(0.01, r.build)), fade = Math.min(1, (r.life - r.age) / 0.6);
+    const len = Math.hypot(r.x2 - r.x1, r.y2 - r.y1), ang = Math.atan2(r.y2 - r.y1, r.x2 - r.x1);
+    const nx = -Math.sin(ang), ny = Math.cos(ang), L = len * prog;
+    ctx.globalAlpha = fade; ctx.lineCap = 'butt';
+    ctx.strokeStyle = '#8a5a34'; ctx.lineWidth = 5;
+    for (let d = 0; d <= L; d += 22) {
+      const cx = r.x1 + Math.cos(ang) * d, cy = r.y1 + Math.sin(ang) * d;
+      ctx.beginPath(); ctx.moveTo(cx - nx * 13, cy - ny * 13); ctx.lineTo(cx + nx * 13, cy + ny * 13); ctx.stroke();
+    }
+    ctx.strokeStyle = '#cfd8e0'; ctx.lineWidth = 3;
+    [-8, 8].forEach((o) => {
+      ctx.beginPath(); ctx.moveTo(r.x1 + nx * o, r.y1 + ny * o);
+      ctx.lineTo(r.x1 + Math.cos(ang) * L + nx * o, r.y1 + Math.sin(ang) * L + ny * o); ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+  });
 
   g.waypoints.forEach((w) => {
     ctx.strokeStyle = '#2d8cff'; ctx.lineWidth = 3; ctx.setLineDash([6, 5]);
@@ -294,12 +391,6 @@ export function draw(ctx, g, imgs) {
     ctx.fillStyle = `rgba(122,92,255,${0.12 + pr * 0.25})`; ctx.beginPath(); ctx.arc(st.x, st.y, r, 0, 7); ctx.fill();
     ctx.strokeStyle = '#7a5cff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(st.x, st.y, r * pr, 0, 7); ctx.stroke();
     ctx.beginPath(); ctx.arc(st.x, st.y, r, 0, 7); ctx.stroke();
-  });
-
-  g.barrels.forEach((b) => {
-    ctx.fillStyle = '#a0522d'; ctx.strokeStyle = '#5b2d12'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = '#d9b38c'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.55, 0, 7); ctx.stroke();
   });
 
   g.pickups.forEach((pk) => {
@@ -336,13 +427,25 @@ export function draw(ctx, g, imgs) {
   if (p.buffs.damage) { ctx.strokeStyle = '#ff5a4d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 6, 0, 7); ctx.stroke(); }
   if (p.buffs.curse) { ctx.strokeStyle = '#b23ad1'; ctx.lineWidth = 3; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 9, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
   if (p.buffs.healing) { ctx.strokeStyle = '#4cd964'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 4 + ((g.t * 14) % 8), 0, 7); ctx.stroke(); }
+  if (p.lifestealT > 0) {
+    const pu = 4 + Math.sin(g.t * 8) * 2;
+    ctx.fillStyle = 'rgba(255,59,92,.22)'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 10 + pu, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#ff3b5c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 10 + pu, 0, 7); ctx.stroke();
+  }
+  if (p.dash) { ctx.fillStyle = 'rgba(79,184,165,.35)'; ctx.beginPath(); ctx.arc(p.x - p.dash.ux * 14, p.y - p.dash.uy * 14, p.r + 8, 0, 7); ctx.fill(); }
   ctx.strokeStyle = '#2b2b3a'; ctx.lineWidth = 6; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(p.aim) * 28, p.y + Math.sin(p.aim) * 28); ctx.stroke();
   ctx.fillStyle = p.hurt > 0 ? '#fff' : c.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#fff'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(c.name[0], p.x, p.y + 1);
+  if (p.skillShield > 0) {
+    const sa = Math.min(1, p.shotgunT / 0.8) * (0.55 + 0.45 * (p.skillShield / SKILLS.shieldShotgun.shield));
+    ctx.fillStyle = `rgba(127,232,255,${0.2 * sa})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 16, 0, 7); ctx.fill();
+    ctx.strokeStyle = `rgba(127,232,255,${sa})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 16, 0, 7); ctx.stroke();
+  }
   bar(ctx, p.x - 22, p.y - p.r - 14, 44, 6, p.hp / p.maxHp, '#4cd964');
+  if (p.skillShield > 0) bar(ctx, p.x - 22, p.y - p.r - 30, 44, 5, p.skillShield / SKILLS.shieldShotgun.shield, '#7fe8ff');
   if (p.shield > 0) bar(ctx, p.x - 22, p.y - p.r - 22, 44, 5, p.shield / BUFFS.shield.amount, '#ffffff');
   if (p.reloadT > 0) bar(ctx, p.x - 22, p.y + p.r + 8, 44, 4, 1 - p.reloadT / c.stats.reload, '#ffd23f');
   else if (p.ammo === 0 && !g.flags.infiniteAmmo) {
@@ -373,8 +476,24 @@ export function draw(ctx, g, imgs) {
     ctx.fillStyle = '#fff'; ctx.font = '13px sans-serif'; ctx.fillText(`${BUFFS[key].name.split(' (')[0]} ${p.buffs[key].toFixed(1)}s`, W - 198, by + 5);
     by += 28;
   });
-  if (p.slowT > 0) { ctx.fillStyle = '#12306b'; ctx.fillText(`Slowed ${p.slowT.toFixed(1)}s`, W - 198, by + 4); }
-  if (g.wave.active) { ctx.fillStyle = '#12306b'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(g.wave.spawning ? `Round ${g.wave.n} incoming...` : `Round ${g.wave.n}`, W / 2, 14); }
+  const status = [];
+  if (p.shotgunT > 0) status.push([`Shield + shotgun ${p.shotgunT.toFixed(1)}s`, '#7fe8ff']);
+  if (p.lifestealT > 0) status.push([`Lifesteal +30% ${p.lifestealT.toFixed(1)}s`, '#ff3b5c']);
+  if (g.zones[0]) status.push([`Pink area ${g.zones[0].life.toFixed(1)}s${inPinkZone(g) ? ' (inside)' : ''}`, '#ff6fb5']);
+  if (p.slowT > 0) status.push([`Slowed ${p.slowT.toFixed(1)}s`, '#9aa7ff']);
+  status.forEach(([text, color]) => {
+    ctx.fillStyle = 'rgba(15,30,60,.75)'; ctx.fillRect(W - 210, by, 200, 24);
+    ctx.fillStyle = color; ctx.fillRect(W - 210, by, 6, 24);
+    ctx.fillStyle = '#fff'; ctx.font = '13px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(text, W - 198, by + 5);
+    by += 28;
+  });
+  if (g.wave.active) {
+    ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    const label = g.wave.spawning ? `Round ${g.wave.n} incoming...` : `Round ${g.wave.n}`;
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,25,50,.8)'; ctx.strokeText(label, W / 2, 14);
+    ctx.fillStyle = '#fff'; ctx.fillText(label, W / 2, 14);
+  }
   if (g.toast) {
     ctx.textAlign = 'center'; ctx.font = 'bold 15px sans-serif';
     const w = ctx.measureText(g.toast.text).width + 28;

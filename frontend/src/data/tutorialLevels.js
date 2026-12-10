@@ -81,7 +81,7 @@ export const TUTORIAL_LEVELS = [
   },
   {
     id: 9, title: 'Student Skills', feature: 'Character skills',
-    intro: ['Every student has a unique skill. Press {skill} to use it, then wait for the cooldown.', 'Hoshino: barrel + shotgun blast. Hina: 3 waves of 5 bullets. Arisu: piercing laser.', 'Press 1, 2 or 3 to swap student and try every skill. Cooldowns are shortened here.'],
+    intro: ['Every student has a unique skill. Press {skill} to use it, then wait for the cooldown.', 'Hoshino: shield + shotgun shots. Hina: 3 waves of 5 bullets. Arisu: piercing laser. Tsurugi: lifesteal. Aoba: rail dash. Kei: pink critical area.', 'Press 1 to 6 to swap student and try every skill. Cooldowns are shortened here.'],
     objective: 'Use skills 3 times and defeat 6 enemies', target: 9, unit: 'points', allowSwap: true,
     setup: (g) => {
       g.flags.infiniteAmmo = true; g.flags.respawnEnemies = true; g.flags.cdScale = 0.35;
