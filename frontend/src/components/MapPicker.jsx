@@ -6,7 +6,7 @@ export default function MapPicker({ value, onChange }) {
       {MAPS.map((m) => (
         <li key={m.id}>
           <button type="button" className="thumb" aria-pressed={value === m.id} onClick={() => onChange(m.id)}>
-            {m.image ? <img src={m.image} alt="" loading="lazy" /> : <span className="map-fallback" aria-hidden="true" />}
+            <span className="map-swatch" aria-hidden="true" style={{ background: `linear-gradient(180deg, ${m.sky[0]}, ${m.sky[1]})` }} />
             <span>{m.name}</span>
           </button>
         </li>

@@ -3,7 +3,7 @@ import { TUTORIAL_LEVELS } from '../data/tutorialLevels.js';
 import { CHARACTERS, getCharacter, loadSelectedCharacterId } from '../data/characters.js';
 import { fmt } from '../data/tokens.js';
 import { useSettings } from '../context/SettingsContext.jsx';
-import { createGame, update, draw, loadBuffImages, loadMapImage, setCharacter, DEFAULT_CONTROLS, W, H } from '../game/tutorialEngine.js';
+import { createGame, update, draw, loadBuffImages, setCharacter, DEFAULT_CONTROLS, W, H } from '../game/tutorialEngine.js';
 import { attachInput } from '../game/input.js';
 import { getMap, loadSelectedMapId, saveSelectedMapId } from '../data/maps.js';
 import MapPicker from './MapPicker.jsx';
@@ -11,7 +11,7 @@ import './Tutorial.css';
 
 const DONE_KEY = 'horde.tutorialDone';
 const loadDone = () => { try { return JSON.parse(localStorage.getItem(DONE_KEY)) || []; } catch { return []; } };
-const saveDone = (d) => { try { localStorage.setItem(DONE_KEY, JSON.stringify(d)); } catch {} };
+const saveDone = (d) => { try { localStorage.setItem(DONE_KEY, JSON.stringify(d)); } catch { } };
 
 export default function Tutorial({ onExit }) {
   const { settings } = useSettings();
@@ -88,7 +88,6 @@ function TutorialPlay({ level, total, controls, map, onDone, onBack, onNext, onR
     level.setup(g);
     gameRef.current = g;
     const imgs = loadBuffImages();
-    imgs.map = loadMapImage(map);
     let raf; let last = performance.now(); let acc = 0;
 
     const loop = (now) => {

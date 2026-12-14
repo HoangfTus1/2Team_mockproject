@@ -1,7 +1,3 @@
-// Playable students. Images come from public/assets/characters.
-//  - icon: face crop (256x256) in public/assets/characters/icons
-//  - portrait: full art in public/assets/characters/portraits
-// Text uses tokens like {skill} that the UI replaces with the player's real key binds.
 const ICONS = '/assets/characters/icons';
 const PORTRAITS = '/assets/characters/portraits';
 
@@ -12,10 +8,10 @@ export const CHARACTERS = [
     stats: { hp: 160, speed: 140, damage: 12, fireRate: 3, ammo: 10, reload: 1.4 },
     skill: {
       id: 'shield_shotgun', name: 'Terror Shield: Shotgun Stance', cooldown: 14,
-      description: 'Raises a shield around her for 6 seconds. The shield absorbs damage, and EVERY attack she makes during this time becomes a shotgun blast (8 pellets). Hoshino moves 50% slower for those 6 seconds.',
+      description: 'Raises a shield around her for 6 seconds. The shield absorbs damage, and EVERY attack she makes during this time becomes a shotgun blast (8 pellets). Because a blast fires so many bullets, each one drains 3 ammo instead of 1. Hoshino moves 50% slower for those 6 seconds.',
       howTo: [
         'Press {skill} to raise the shield.',
-        'Hold {fire}: each shot is a close-range shotgun blast for the next 6 seconds.',
+        'Hold {fire}: each shot is a close-range shotgun blast for the next 6 seconds (3 ammo per blast).',
         'You are slowed while the shield is up, so let enemies come to you.',
       ],
     },
@@ -25,8 +21,8 @@ export const CHARACTERS = [
     icon: `${ICONS}/hina.webp`, portrait: `${PORTRAITS}/Hina_Portrait_Expression_17.webp`,
     stats: { hp: 110, speed: 170, damage: 10, fireRate: 5, ammo: 24, reload: 1.2 },
     skill: {
-      id: 'wave_burst', name: 'Triple Wave Barrage', cooldown: 9,
-      description: 'Blasts out 3 waves of bullets in quick succession. Each wave spreads across a wide fan and contains 5 bullets (15 bullets total).',
+      id: 'wave_burst', name: 'Ten Wave Barrage', cooldown: 9,
+      description: 'Blasts out 10 waves of bullets in quick succession. Each wave spreads across a wide fan and contains 5 bullets (50 bullets total).',
       howTo: [
         'Aim the cursor at the crowd of enemies.',
         'Press {skill}. The waves fire toward your cursor, so keep aiming.',
@@ -40,7 +36,7 @@ export const CHARACTERS = [
     stats: { hp: 100, speed: 160, damage: 18, fireRate: 2.5, ammo: 8, reload: 1.6 },
     skill: {
       id: 'laser', name: 'Light Burst Laser', cooldown: 10,
-      description: 'Charges briefly, then fires a straight laser that pierces EVERY enemy on its path for heavy damage.',
+      description: 'Charges briefly, then fires a straight laser, 30% wider than before, that pierces EVERY enemy on its path for heavy damage.',
       howTo: [
         'Line up as many enemies as possible in a straight line.',
         'Press {skill}. The beam locks to your aim direction after a short charge (0.35s).',
@@ -90,6 +86,48 @@ export const CHARACTERS = [
       ],
     },
   },
+  {
+    id: 'mika', name: 'Mika', dbName: 'Mika', title: 'Blaster / Explosive', color: '#f7a8c8',
+    icon: `${ICONS}/mika.webp`, portrait: `${PORTRAITS}/Mika_Portrait.webp`,
+    stats: { hp: 135, speed: 150, damage: 12, fireRate: 3.5, ammo: 14, reload: 1.5 },
+    skill: {
+      id: 'explosive_round', name: 'Explosive Round', cooldown: 9,
+      description: 'Enhances her NEXT attack. The enemy it hits explodes, dealing 4x damage to it and to every enemy standing beside it (100 px).',
+      howTo: [
+        'Press {skill} to load the explosive round. The next shot is a big orange bullet.',
+        'Fire it into a crowd: the blast hits everyone next to the target.',
+        'If the bullet misses, the round is lost, so aim carefully.',
+      ],
+    },
+  },
+  {
+    id: 'neru', name: 'Neru', dbName: 'Neru', title: 'Gunner / Rapid fire', color: '#8a8fa8',
+    icon: `${ICONS}/Neru.webp`, portrait: `${PORTRAITS}/Neru.webp`,
+    stats: { hp: 120, speed: 170, damage: 9, fireRate: 5, ammo: 30, reload: 1.3 },
+    skill: {
+      id: 'haste_double', name: 'Overdrive', cooldown: 14,
+      description: 'For 8 seconds her attack speed is boosted by 100% and every shot fires double the bullets (2 bullets per shot).',
+      howTo: [
+        'Press {skill} and hold {fire}.',
+        'She fires twice as fast with two bullets each shot, so watch your magazine: it drains faster.',
+        'Reload with {reload} when you run dry.',
+      ],
+    },
+  },
+  {
+    id: 'momoi', name: 'Momoi', dbName: 'Momoi', title: 'Gunner / Lock-on', color: '#ff9ecb',
+    icon: `${ICONS}/momoi.webp`, portrait: `${PORTRAITS}/Momoi_00.png`,
+    stats: { hp: 125, speed: 145, damage: 8, fireRate: 4, ammo: 20, reload: 1.6 },
+    skill: {
+      id: 'lock_barrage', name: 'Lock-on Barrage', cooldown: 12,
+      description: 'Locks onto EVERY enemy inside a fan-shaped area in front of her, then quickly fires 10 bullets at the locked targets.',
+      howTo: [
+        'Aim the cursor so the enemies are in front of you (about 70 degrees wide, 340 px long).',
+        'Press {skill}. Pink reticles mark the locked enemies.',
+        'The bullets are shared between all locked enemies, so fewer enemies means more bullets each.',
+      ],
+    },
+  },
 ];
 
 export const STAT_MAX = { hp: 180, speed: 190, damage: 20, fireRate: 6, ammo: 30 };
@@ -100,5 +138,5 @@ export const loadSelectedCharacterId = () => {
   try { return localStorage.getItem(KEY) || CHARACTERS[0].id; } catch { return CHARACTERS[0].id; }
 };
 export const saveSelectedCharacterId = (id) => {
-  try { localStorage.setItem(KEY, id); } catch { /* ignore */ }
+  try { localStorage.setItem(KEY, id); } catch {}
 };

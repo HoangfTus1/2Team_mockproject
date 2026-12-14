@@ -29,7 +29,7 @@ export default function KeyBindings() {
     const onKey = (e) => {
       e.preventDefault();
       window.addEventListener('keyup', (up) => up.preventDefault(), { once: true, capture: true });
-      if (e.code === 'Escape') setListening(null);
+      if (e.code === 'Escape' || e.code === 'KeyE') setListening(null); // E is the skill key, Esc pauses
       else if (e.code && !e.code.startsWith('Meta')) assign(e.code);
     };
     const onMouse = (e) => {

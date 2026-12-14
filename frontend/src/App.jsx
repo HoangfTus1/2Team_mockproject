@@ -7,6 +7,8 @@ import MainMenu from './pages/MainMenu.jsx';
 import Settings from './pages/Settings.jsx';
 import TutorialPage from './pages/TutorialPage.jsx';
 import CharacterSelectPage from './pages/CharacterSelectPage.jsx';
+import PlayPage from './pages/PlayPage.jsx';
+import AdminPage from './pages/AdminPage.jsx';
 
 export default function App() {
   return (
@@ -21,6 +23,8 @@ export default function App() {
         <Route path="/settings" element={<Settings />} />
         <Route path="/tutorial" element={<TutorialPage />} />
         <Route path="/select-character" element={<CharacterSelectPage />} />
+        <Route path="/play" element={<PlayPage />} />
+        <Route path="/admin" element={<AdminPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/menu" replace />} />
     </Routes>

@@ -11,6 +11,7 @@ export function attachInput({ canvas, game: g, isPlaying = () => true, onKeyDown
   const ct = g.controls;
   const gameKeys = new Set(Object.values(ct));
   const releaseAll = () => g.keys.clear();
+
   const syncModifiers = (e) => {
     MODIFIERS.forEach(([flag, codes]) => { if (!e[flag]) codes.forEach((c) => g.keys.delete(c)); });
   };

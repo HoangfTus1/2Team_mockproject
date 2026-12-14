@@ -7,7 +7,12 @@ export const H = 600;
 export const DEFAULT_CONTROLS = { ...DEFAULT_SETTINGS.controls, skill: 'KeyE' };
 
 export const SKILLS = {
-  shieldShotgun: { time: 6, shield: 80, slow: 0.5, pellets: 8 },
+  shieldShotgun: { time: 6, shield: 80, slow: 0.5, pellets: 8, ammoPerShot: 3 },
+  waveBurst: { waves: 10, perWave: 5, interval: 0.12 },
+  laser: { halfWidth: 16 * 1.3 },
+  explosiveRound: { mult: 4, radius: 100 },
+  haste: { time: 8, fireRateMult: 2 },
+  lockBarrage: { range: 340, half: 0.61, bullets: 10, interval: 0.08, lockTime: 1.2 },
   lifesteal: { time: 10, rate: 0.3 },
   railDash: { length: 420, minLength: 60, build: 0.2, speed: 1300, damage: 25, knock: 180, side: 520, stun: 0.9 },
   pinkZone: { time: 8, radius: 120, critChance: 0.1, critMult: 2 },
@@ -36,7 +41,7 @@ export function setCharacter(g, c) {
   const p = g.player;
   p.maxHp = c.stats.hp; p.hp = c.stats.hp; p.ammo = c.stats.ammo;
   p.reloadT = 0; p.skillCd = 0; p.slowT = 0;
-  p.shotgunT = 0; p.skillShield = 0; p.lifestealT = 0; p.dash = null;
+  p.shotgunT = 0; p.skillShield = 0; p.lifestealT = 0; p.dash = null; p.blastReady = false; p.hasteT = 0;
   g.zones = []; g.rails = [];
 }
 
@@ -49,7 +54,7 @@ export function spawnEnemy(g, o = {}) {
     x = side === 0 ? -20 : side === 1 ? W + 20 : rand(40, W - 40);
     y = side === 2 ? -20 : side === 3 ? H + 20 : rand(40, H - 40);
   }
-  g.enemies.push({ x, y, r: 14, hp: o.hp || 40, maxHp: o.hp || 40, speed: o.speed ?? 55, dmg: 10, cd: 0, dummy: !!o.dummy, flash: 0, kx: 0, ky: 0, stun: 0 });
+  g.enemies.push({ x, y, r: 14, hp: o.hp || 40, maxHp: o.hp || 40, speed: o.speed ?? 55, dmg: 10, cd: 0, dummy: !!o.dummy, flash: 0, kx: 0, ky: 0, stun: 0, lockT: 0 });
 }
 
 export function spawnPickup(g, type, x, y) {
@@ -62,11 +67,18 @@ export function tryReload(g) {
   p.reloadT = g.character.stats.reload;
 }
 
-function explode(g, x, y, color = '#ff9a3c') {
-  g.effects.push({ ring: true, x, y, life: 0.4, max: 0.4, r: 50, color });
-  for (let i = 0; i < 16; i++) {
-    const a = Math.random() * Math.PI * 2, s = rand(60, 220);
-    g.effects.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.3, 0.6), max: 0.6, r: rand(2, 5), color: i % 2 ? color : '#fff3b0' });
+export function explode(g, x, y, color = '#ff9a3c', hi = '#fff3b0', size = 1) {
+  const R = 50 * size;
+  g.effects.push({ glow: true, x, y, life: 0.3, max: 0.3, r: R * 1.4, color });
+  g.effects.push({ ring: true, x, y, life: 0.4, max: 0.4, r: R, color });
+  g.effects.push({ ring: true, thin: true, x, y, life: 0.6, max: 0.6, r: R * 1.8, color: hi });
+  for (let i = 0; i < 18; i++) {
+    const a = Math.random() * Math.PI * 2, s = rand(60, 220) * size;
+    g.effects.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.3, 0.6), max: 0.6, r: rand(2, 5), color: i % 2 ? color : hi });
+  }
+  for (let i = 0; i < 7; i++) {
+    const a = Math.random() * Math.PI * 2, s = rand(15, 70) * size;
+    g.effects.push({ smoke: true, x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.6, 1), max: 1, r: rand(8, 14) * size, color: '#6b6b7a' });
   }
 }
 
@@ -74,7 +86,7 @@ function hurtEnemy(g, e, dmg, { steal = true } = {}) {
   if (e.dead) return;
   const p = g.player;
   if (steal && p.lifestealT > 0) p.hp = Math.min(p.maxHp, p.hp + Math.min(dmg, e.hp) * SKILLS.lifesteal.rate);
-  e.hp -= dmg; e.flash = 0.1;
+  e.hp -= dmg * (1 - (e.armor || 0)); e.flash = 0.1;
   if (e.hp > 0) return;
   e.dead = true; g.stats.kills++;
   explode(g, e.x, e.y);
@@ -82,7 +94,7 @@ function hurtEnemy(g, e, dmg, { steal = true } = {}) {
   if (!e.dummy && g.flags.respawnEnemies) g.timers.push({ at: g.t + 2, fn: () => spawnEnemy(g, {}) });
 }
 
-function damagePlayer(g, amount) {
+export function damagePlayer(g, amount) {
   const p = g.player;
   if (p.buffs.invincible || p.dash) return;
   if (p.buffs.curse) amount *= BUFFS.curse.incomingMultiplier;
@@ -90,12 +102,13 @@ function damagePlayer(g, amount) {
   if (p.shield > 0) { const a = Math.min(p.shield, amount); p.shield -= a; amount -= a; }
   if (amount <= 0) return;
   p.hp -= amount; p.hurt = 0.2; g.stats.damageTaken += amount;
-  if (p.hp <= 0) { p.hp = p.maxHp; say(g, 'You fainted! HP restored (tutorial only).'); }
+  if (p.hp <= 0 && g.flags.mortal) p.dead = true;
+  else if (p.hp <= 0) { p.hp = p.maxHp; say(g, 'You fainted! HP restored (tutorial only).'); }
 }
 
 function fire(g, ang, dmg, spd, life, o = {}) {
   const p = g.player;
-  g.bullets.push({ x: p.x + Math.cos(ang) * 20, y: p.y + Math.sin(ang) * 20, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, dmg, life, color: o.color || '#ffffff', r: o.r || 4 });
+  g.bullets.push({ x: p.x + Math.cos(ang) * 20, y: p.y + Math.sin(ang) * 20, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, dmg, life, color: o.color || '#ffffff', r: o.r || 4, blast: !!o.blast });
 }
 
 const dmgMult = (g) => (g.player.buffs.damage ? BUFFS.damage.multiplier : 1);
@@ -104,8 +117,9 @@ const inPinkZone = (g) => g.zones.some((z) => Math.hypot(g.player.x - z.x, g.pla
 
 function shoot(g) {
   const p = g.player, s = g.character.stats;
-  p.fireCd = 1 / s.fireRate;
-  if (!g.flags.infiniteAmmo) p.ammo--;
+  p.fireCd = 1 / (s.fireRate * (p.hasteT > 0 ? SKILLS.haste.fireRateMult : 1));
+  const ammoCost = p.shotgunT > 0 ? SKILLS.shieldShotgun.ammoPerShot : 1;
+  if (!g.flags.infiniteAmmo) p.ammo = Math.max(0, p.ammo - ammoCost);
   g.stats.shots++;
   let mult = dmgMult(g);
   const crit = inPinkZone(g) && Math.random() < SKILLS.pinkZone.critChance;
@@ -114,8 +128,23 @@ function shoot(g) {
     for (let i = 0; i < SKILLS.shieldShotgun.pellets; i++) fire(g, p.aim + rand(-0.3, 0.3), s.damage * 0.9 * mult, rand(520, 680), 0.28, { color: crit ? '#ff4fa3' : '#ffd27a', r: 3 });
     explode(g, p.x + Math.cos(p.aim) * 24, p.y + Math.sin(p.aim) * 24, '#ffd27a');
   } else {
-    fire(g, p.aim, s.damage * mult, 760, 1.1, crit ? { color: '#ff4fa3', r: 6 } : {});
+    const o = crit ? { color: '#ff4fa3', r: 6 } : {};
+    if (p.blastReady) {
+      p.blastReady = false;
+      fire(g, p.aim, s.damage * mult, 640, 1.1, { color: '#ff4fa3', r: 9, blast: true });
+    } else if (p.hasteT > 0) {
+      [-0.06, 0.06].forEach((off) => fire(g, p.aim + off, s.damage * mult, 760, 1.1, o));
+    } else {
+      fire(g, p.aim, s.damage * mult, 760, 1.1, o);
+    }
   }
+}
+
+function blastAt(g, x, y, dmg) {
+  const k = SKILLS.explosiveRound;
+  g.enemies.forEach((e) => { if (!e.dead && Math.hypot(e.x - x, e.y - y) < k.radius + e.r) hurtEnemy(g, e, dmg); });
+  explode(g, x, y, '#ff4fa3', '#ffd1e8', 2);
+  g.effects.push({ ring: true, x, y, life: 0.45, max: 0.45, r: k.radius, color: '#ff4fa3' });
 }
 
 function knockEnemy(g, e, ux, uy) {
@@ -151,18 +180,50 @@ export function castSkill(g) {
     const ux = Math.cos(p.aim), uy = Math.sin(p.aim);
     const room = (pos, u, lo, hi) => (u > 0 ? (hi - pos) / u : u < 0 ? (lo - pos) / u : Infinity);
     const len = Math.min(k.length, room(p.x, ux, p.r, W - p.r), room(p.y, uy, p.r, H - p.r));
-    if (len < k.minLength) { // no space: do not waste the skill
+    if (len < k.minLength) {
       p.skillCd = 0.3; g.stats.skillUses--; say(g, 'No room to lay a rail here!');
       return;
     }
     g.rails.push({ x1: p.x, y1: p.y, x2: p.x + ux * len, y2: p.y + uy * len, age: 0, build: k.build, life: 2.2 });
     p.dash = { ux, uy, len, moved: 0, delay: k.build, hit: new Set() };
   } else if (c.skill.id === 'wave_burst') {
-    for (let w = 0; w < 3; w++) {
-      g.timers.push({ at: g.t + w * 0.3, fn: () => {
-        for (let i = 0; i < 5; i++) fire(g, p.aim + (i - 2) * 0.28, c.stats.damage * 1.2 * dm, 650, 0.9, { color: '#c9b8ff', r: 5 });
+    const k = SKILLS.waveBurst;
+    for (let w = 0; w < k.waves; w++) {
+      g.timers.push({ at: g.t + w * k.interval, fn: () => {
+        for (let i = 0; i < k.perWave; i++) fire(g, p.aim + (i - 2) * 0.28, c.stats.damage * 1.2 * dm, 650, 0.9, { color: '#c9b8ff', r: 5 });
       } });
     }
+    say(g, 'Barrage! 10 waves of bullets.');
+  } else if (c.skill.id === 'explosive_round') {
+    p.blastReady = true;
+    say(g, 'Explosive round loaded! Your next shot explodes on impact.');
+  } else if (c.skill.id === 'haste_double') {
+    p.hasteT = SKILLS.haste.time;
+    say(g, 'Overdrive! Double attack speed and double bullets for 8s.');
+  } else if (c.skill.id === 'lock_barrage') {
+    const k = SKILLS.lockBarrage;
+    const targets = g.enemies.filter((e) => {
+      if (e.dead || Math.hypot(e.x - p.x, e.y - p.y) > k.range + e.r) return false;
+      let da = Math.atan2(e.y - p.y, e.x - p.x) - p.aim;
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      return Math.abs(da) <= k.half;
+    });
+    g.effects.push({ fan: true, x: p.x, y: p.y, ang: p.aim, range: k.range, half: k.half, life: 0.9, max: 0.9 });
+    if (!targets.length) {
+      p.skillCd = 0.3; g.stats.skillUses--; say(g, 'No enemies in the fan area!');
+      return;
+    }
+    targets.forEach((e) => { e.lockT = k.lockTime; });
+    for (let i = 0; i < k.bullets; i++) {
+      g.timers.push({ at: g.t + 0.15 + i * k.interval, fn: () => {
+        const alive = targets.filter((t) => !t.dead);
+        if (!alive.length) return;
+        const t = alive[i % alive.length];
+        t.lockT = k.lockTime;
+        fire(g, Math.atan2(t.y - p.y, t.x - p.x), c.stats.damage * 1.5 * dm, 820, 1.0, { color: '#ff9ecb', r: 5 });
+      } });
+    }
+    say(g, `Locked on ${targets.length} enem${targets.length === 1 ? 'y' : 'ies'}!`);
   } else if (c.skill.id === 'laser') {
     g.beams.push({ x: p.x, y: p.y, ang: p.aim, charge: 0.35, life: 0.25, fired: false, dmg: 60 * dm });
   }
@@ -194,6 +255,7 @@ export function update(g, dt) {
   if (p.buffs.healing) p.hp = Math.min(p.maxHp, p.hp + BUFFS.healing.hpPerSecond * dt);
   p.slowT = Math.max(0, p.slowT - dt); p.skillCd = Math.max(0, p.skillCd - dt);
   p.lifestealT = Math.max(0, p.lifestealT - dt);
+  p.hasteT = Math.max(0, p.hasteT - dt);
   p.shotgunT = Math.max(0, p.shotgunT - dt);
   if (p.shotgunT <= 0) p.skillShield = 0;
   g.zones.forEach((z) => { z.life -= dt; });
@@ -208,7 +270,7 @@ export function update(g, dt) {
     if (d.delay > 0) d.delay -= dt;
     else {
       const step = Math.min(SKILLS.railDash.speed * dt, d.len - d.moved);
-      const n = Math.max(1, Math.ceil(step / 10)); // small sub-steps so fast dashes cannot skip enemies
+      const n = Math.max(1, Math.ceil(step / 10));
       for (let i = 0; i < n; i++) {
         p.x = clamp(p.x + (d.ux * step) / n, p.r, W - p.r); p.y = clamp(p.y + (d.uy * step) / n, p.r, H - p.r);
         g.enemies.forEach((e) => {
@@ -247,7 +309,10 @@ export function update(g, dt) {
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
     if (b.x < 0 || b.x > W || b.y < 0 || b.y > H) b.life = 0;
     for (const e of g.enemies) {
-      if (!e.dead && b.life > 0 && Math.hypot(e.x - b.x, e.y - b.y) < e.r + b.r) { hurtEnemy(g, e, b.dmg); b.life = 0; }
+      if (!e.dead && b.life > 0 && Math.hypot(e.x - b.x, e.y - b.y) < e.r + b.r) {
+        if (b.blast) blastAt(g, e.x, e.y, b.dmg * SKILLS.explosiveRound.mult); else hurtEnemy(g, e, b.dmg);
+        b.life = 0;
+      }
     }
   });
   g.bullets = g.bullets.filter((b) => b.life > 0);
@@ -260,7 +325,7 @@ export function update(g, dt) {
       g.enemies.forEach((e) => {
         const rx = e.x - b.x, ry = e.y - b.y;
         const proj = rx * ux + ry * uy, perp = Math.abs(rx * uy - ry * ux);
-        if (proj > 0 && perp < e.r + 16) hurtEnemy(g, e, b.dmg);
+        if (proj > 0 && perp < e.r + SKILLS.laser.halfWidth) hurtEnemy(g, e, b.dmg);
       });
     }
     b.life -= dt;
@@ -268,7 +333,7 @@ export function update(g, dt) {
   g.beams = g.beams.filter((b) => b.life > 0);
 
   g.enemies.forEach((e) => {
-    e.flash = Math.max(0, e.flash - dt); e.cd -= dt;
+    e.flash = Math.max(0, e.flash - dt); e.cd -= dt; e.lockT = Math.max(0, e.lockT - dt);
     if (e.dummy) return;
     if (e.kx || e.ky) {
       e.x = clamp(e.x + e.kx * dt, e.r, W - e.r); e.y = clamp(e.y + e.ky * dt, e.r, H - e.r);
@@ -324,11 +389,27 @@ export function loadBuffImages() {
   return imgs;
 }
 
-export function loadMapImage(map) {
-  if (!map?.image) return null;
-  const img = new Image();
-  img.src = map.image;
-  return img;
+// Arena floor drawn from a map theme (see data/maps.js): gradient + a repeating pattern.
+const DEFAULT_MAP = { sky: ['#e6f4ff', '#b8d6f0'], line: 'rgba(255,255,255,.55)', pattern: 'grid' };
+function drawMap(ctx, map) {
+  const m = map || DEFAULT_MAP, size = m.cell || 60;
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, m.sky[0]); grad.addColorStop(1, m.sky[1]);
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+
+  if (m.pattern === 'checker') {
+    ctx.fillStyle = m.fill || 'rgba(255,255,255,.12)';
+    for (let x = 0; x < W; x += size) for (let y = 0; y < H; y += size) if (((x + y) / size) % 2 === 0) ctx.fillRect(x, y, size, size);
+  }
+  ctx.strokeStyle = m.line; ctx.fillStyle = m.line; ctx.lineWidth = 1;
+  if (m.pattern === 'diagonal') {
+    for (let d = -H; d <= W; d += size) { ctx.beginPath(); ctx.moveTo(d, 0); ctx.lineTo(d + H, H); ctx.stroke(); }
+  } else if (m.pattern === 'dots') {
+    for (let x = size / 2; x < W; x += size) for (let y = size / 2; y < H; y += size) { ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill(); }
+  } else { // grid + checker both draw grid lines
+    for (let x = 0; x <= W; x += size) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y <= H; y += size) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  }
 }
 
 function bar(ctx, x, y, w, h, ratio, color, bg = 'rgba(0,0,0,.35)') {
@@ -338,21 +419,9 @@ function bar(ctx, x, y, w, h, ratio, color, bg = 'rgba(0,0,0,.35)') {
 
 export function draw(ctx, g, imgs) {
   const p = g.player, c = g.character;
-  const map = g.map, mapImg = imgs.map;
-  if (map && mapImg && mapImg.complete && mapImg.naturalWidth > 0) {
-    const sc = Math.max(W / mapImg.naturalWidth, H / mapImg.naturalHeight);
-    const iw = mapImg.naturalWidth * sc, ih = mapImg.naturalHeight * sc;
-    ctx.drawImage(mapImg, (W - iw) / 2, (H - ih) / 2, iw, ih);
-    ctx.fillStyle = `rgba(10,25,50,${map.dim ?? 0.35})`; ctx.fillRect(0, 0, W, H);
-  } else {
-    const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, '#e6f4ff'); grad.addColorStop(1, '#b8d6f0');
-    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
-  }
-  ctx.strokeStyle = map?.image ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.55)'; ctx.lineWidth = 1;
-  for (let x = 0; x <= W; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-  for (let y = 0; y <= H; y += 60) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  drawMap(ctx, g.map);
 
+  // Kei's pink area
   g.zones.forEach((z) => {
     const fade = Math.min(1, z.life / 1.0), pulse = 1 + Math.sin(g.t * 5) * 0.03;
     const gr = ctx.createRadialGradient(z.x, z.y, 10, z.x, z.y, z.r * pulse);
@@ -362,6 +431,7 @@ export function draw(ctx, g, imgs) {
     ctx.beginPath(); ctx.arc(z.x, z.y, z.r * pulse, 0, 7); ctx.stroke(); ctx.setLineDash([]);
   });
 
+  // Aoba's railway: two steel rails with wooden sleepers, laid from start to end
   g.rails.forEach((r) => {
     const prog = Math.min(1, r.age / Math.max(0.01, r.build)), fade = Math.min(1, (r.life - r.age) / 0.6);
     const len = Math.hypot(r.x2 - r.x1, r.y2 - r.y1), ang = Math.atan2(r.y2 - r.y1, r.x2 - r.x1);
@@ -411,15 +481,22 @@ export function draw(ctx, g, imgs) {
     ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, 7); ctx.fill(); ctx.stroke();
     if (e.dummy) { ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(e.x, e.y, 7, 0, 7); ctx.stroke(); }
     bar(ctx, e.x - 16, e.y - e.r - 10, 32, 4, e.hp / e.maxHp, '#ff5a5a');
+    if (e.lockT > 0) { // Momoi's lock-on reticle
+      const rr = e.r + 8 + Math.sin(g.t * 12) * 2;
+      ctx.strokeStyle = '#ff4fa3'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(e.x, e.y, rr, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(e.x - rr - 5, e.y); ctx.lineTo(e.x - rr + 6, e.y); ctx.moveTo(e.x + rr - 6, e.y); ctx.lineTo(e.x + rr + 5, e.y);
+      ctx.moveTo(e.x, e.y - rr - 5); ctx.lineTo(e.x, e.y - rr + 6); ctx.moveTo(e.x, e.y + rr - 6); ctx.lineTo(e.x, e.y + rr + 5); ctx.stroke();
+    }
   });
 
   g.beams.forEach((b) => {
     const ex = b.x + Math.cos(b.ang) * 1400, ey = b.y + Math.sin(b.ang) * 1400;
     ctx.lineCap = 'round';
-    if (b.charge > 0) { ctx.strokeStyle = 'rgba(77,124,255,.45)'; ctx.lineWidth = 3; ctx.setLineDash([8, 8]); }
-    else { ctx.strokeStyle = '#4d7cff'; ctx.lineWidth = 10 + b.life * 40; ctx.setLineDash([]); ctx.shadowColor = '#7fe8ff'; ctx.shadowBlur = 20; }
+    if (b.charge > 0) { ctx.strokeStyle = 'rgba(77,124,255,.45)'; ctx.lineWidth = SKILLS.laser.halfWidth * 2; ctx.setLineDash([8, 8]); }
+    else { ctx.strokeStyle = '#4d7cff'; ctx.lineWidth = (10 + b.life * 40) * 1.3; ctx.setLineDash([]); ctx.shadowColor = '#7fe8ff'; ctx.shadowBlur = 20; }
     ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(ex, ey); ctx.stroke();
-    if (b.charge <= 0) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.stroke(); }
+    if (b.charge <= 0) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.stroke(); }
     ctx.shadowBlur = 0; ctx.setLineDash([]);
   });
 
@@ -457,7 +534,18 @@ export function draw(ctx, g, imgs) {
   g.effects.forEach((e) => {
     const a = e.life / e.max;
     if (e.flash) { ctx.fillStyle = `rgba(255,255,255,${a * 0.8})`; ctx.fillRect(0, 0, W, H); return; }
-    if (e.ring) { ctx.strokeStyle = e.color; ctx.globalAlpha = a; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (1 - a), 0, 7); ctx.stroke(); ctx.globalAlpha = 1; return; }
+    if (e.fan) {
+      ctx.globalAlpha = a * 0.45; ctx.fillStyle = '#ff9ecb';
+      ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, e.range, e.ang - e.half, e.ang + e.half); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = a; ctx.strokeStyle = '#ff4fa3'; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = 1; return;
+    }
+    if (e.glow) {
+      const gr = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, e.r);
+      gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.4, e.color); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.globalAlpha = a * 0.9; ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, 7); ctx.fill(); ctx.globalAlpha = 1; return;
+    }
+    if (e.smoke) { ctx.globalAlpha = a * 0.35; ctx.fillStyle = e.color; ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (2 - a), 0, 7); ctx.fill(); ctx.globalAlpha = 1; return; }
+    if (e.ring) { ctx.strokeStyle = e.color; ctx.globalAlpha = a; ctx.lineWidth = e.thin ? 2 : 4; ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (1 - a), 0, 7); ctx.stroke(); ctx.globalAlpha = 1; return; }
     ctx.globalAlpha = a; ctx.fillStyle = e.color; ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
   });
 
@@ -478,6 +566,8 @@ export function draw(ctx, g, imgs) {
   });
   const status = [];
   if (p.shotgunT > 0) status.push([`Shield + shotgun ${p.shotgunT.toFixed(1)}s`, '#7fe8ff']);
+  if (p.blastReady) status.push(['Explosive round ready', '#ff4fa3']);
+  if (p.hasteT > 0) status.push([`Overdrive x2 ${p.hasteT.toFixed(1)}s`, '#ffd23f']);
   if (p.lifestealT > 0) status.push([`Lifesteal +30% ${p.lifestealT.toFixed(1)}s`, '#ff3b5c']);
   if (g.zones[0]) status.push([`Pink area ${g.zones[0].life.toFixed(1)}s${inPinkZone(g) ? ' (inside)' : ''}`, '#ff6fb5']);
   if (p.slowT > 0) status.push([`Slowed ${p.slowT.toFixed(1)}s`, '#9aa7ff']);

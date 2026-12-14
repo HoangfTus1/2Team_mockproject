@@ -29,10 +29,10 @@ export default function MainMenu() {
           <h1 id="menu-title" className="panel__title">Hello, {user.username}</h1>
           <p className="panel__intro">Ready when you are, Sensei.</p>
           <nav className="menu-list" aria-label="Main menu">
-            {/* TODO: point Start game at the Level Setup page once it exists (character select is its first step). */}
-            <Link to="/select-character" className="action">
+            <Link to="/play" className="action">
               <span>Start game</span>
             </Link>
+            {user.role === 'admin' && <Link to="/admin" className="action"><span>Admin panel</span></Link>}
             <Link to="/tutorial" className="action action--blue">
               <span>Tutorial</span>
             </Link>

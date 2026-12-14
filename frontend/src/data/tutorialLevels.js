@@ -2,8 +2,6 @@ import { spawnEnemy, spawnPickup } from '../game/tutorialEngine.js';
 
 const distinct = (g, types) => types.filter((t) => g.stats.pickups[t]).length;
 
-// Text tokens {move} {sprint} {fire} {reload} {skill} are replaced with the player's real key binds.
-// Each level: setup(g) prepares the arena, progress(g) returns the current value, target = value to finish.
 export const TUTORIAL_LEVELS = [
   {
     id: 1, title: 'Moving Around', feature: 'Movement',
@@ -81,7 +79,7 @@ export const TUTORIAL_LEVELS = [
   },
   {
     id: 9, title: 'Student Skills', feature: 'Character skills',
-    intro: ['Every student has a unique skill. Press {skill} to use it, then wait for the cooldown.', 'Hoshino: shield + shotgun shots. Hina: 3 waves of 5 bullets. Arisu: piercing laser. Tsurugi: lifesteal. Aoba: rail dash. Kei: pink critical area.', 'Press 1 to 6 to swap student and try every skill. Cooldowns are shortened here.'],
+    intro: ['Every student has a unique skill. Press {skill} to use it, then wait for the cooldown.', 'Hoshino: shield + shotgun. Hina: 10 bullet waves. Arisu: wide laser. Tsurugi: lifesteal. Aoba: rail dash. Kei: pink crit area. Mika: explosive round. Neru: overdrive. Momoi: lock-on barrage.', 'Press 1 to 9 to swap student and try every skill. Cooldowns are shortened here.'],
     objective: 'Use skills 3 times and defeat 6 enemies', target: 9, unit: 'points', allowSwap: true,
     setup: (g) => {
       g.flags.infiniteAmmo = true; g.flags.respawnEnemies = true; g.flags.cdScale = 0.35;

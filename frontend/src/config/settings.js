@@ -1,4 +1,3 @@
-// Defaults and static asset manifest for client-side preferences.
 export const CONTROL_ACTIONS = [
   { id: 'moveUp', label: 'Move up' },
   { id: 'moveLeft', label: 'Move left' },
