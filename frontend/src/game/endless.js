@@ -1,4 +1,4 @@
-import { W, H, update, draw, spawnEnemy, damagePlayer, explode } from './tutorialEngine.js';
+import { W, H, update, draw, spawnEnemy, damagePlayer, explode, spawnPickup } from './tutorialEngine.js';
 import { CHARACTERS } from '../data/characters.js';
 
 export const DIFFICULTY = { easy: 0.75, normal: 1, hard: 1.4 };
@@ -33,8 +33,13 @@ function nextRound(g) {
 export function startEndless(g, difficulty) {
   Object.assign(g, { round: 0, mult: DIFFICULTY[difficulty], bombs: [], icons: {} });
   g.flags.mortal = true;
+  g.buffT = 8;
   nextRound(g);
 }
+
+const GOOD = ['damage', 'healing', 'invincible', 'shield'], BAD = ['lightning', 'curse'];
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const dropBuff = (g, x, y) => spawnPickup(g, Math.random() < 0.75 ? pick(GOOD) : pick(BAD), x, y);
 
 const bomb = (g, x, y, fuse) => g.bombs.push({ x, y, t: fuse });
 
@@ -50,6 +55,15 @@ export function stepEndless(g, dt) {
       });
     }
   });
+  before.filter((e) => e.dead && Math.random() < 0.08 && e.x > 40 && e.x < W - 40 && e.y > 40 && e.y < H - 40)
+    .forEach((e) => dropBuff(g, e.x, e.y));
+  g.buffT -= dt;
+  if (g.buffT <= 0) {
+    g.buffT = 12;
+    if (g.pickups.length < 3) dropBuff(g, 60 + Math.random() * (W - 120), 60 + Math.random() * (H - 120));
+  }
+  g.pickups.forEach((pk) => { pk.age = (pk.age || 0) + dt; });
+  g.pickups = g.pickups.filter((pk) => pk.age < 15);
   g.enemies.forEach((e) => {
     if (e.type !== 'bomber' && e.type !== 'student') return;
     e.throwT -= dt;
